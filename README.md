@@ -16,26 +16,69 @@ A number puzzle game: you get a handful of number tiles and a 🎯 target. Pick 
 
 ## Levels
 
-50 levels, all from one formula in `docs/levels.js` (`levelSpec`). The plan's ladder is a list of bands; the first level of each band brings its big change, and every other level takes one small seeded step (target range creeps up, less friendly targets, small tiles up to 10).
+50 levels, all from one formula in `docs/levels.js` (`levelSpec`). Each level is harder than the one below in exactly one way: **one more tile** (3 tiles at level 1, 4 at 8, 5 at 20, 6 at 32), **one tile's numbers go up a notch** (1–9 → 10–12 → 13–15 → 16–20 → 21–25 → 26–30 → 35–40 → 45–50 → 55–60 → 65–75 → 80–100; above 30 only multiples of 5), or, at level 41 only, **use every tile**. A seeded pseudo-random choice picks which tile grows, so the mix is a surprise but the same on every play.
 
-| Levels | What's new | Clock |
-|---|---|---|
-| 1 to 2 | 2 tiles, 1 step, +, targets to 10 | none |
-| 3 to 5 | 3 tiles (one spare), − at 4, targets to 20 | none |
-| 6 to 8 | 2 steps; 4 tiles from 8 | none |
-| 9 to 10 | × arrives, targets to 30 | none |
-| 11 to 14 | puzzle clock, targets to 60 | 45 s |
-| 15 to 16 | 3 steps, 5 tiles | 60 s |
-| 17 to 20 | ÷ arrives | 65 s |
-| 21 to 27 | one big tile (10, 15, 20 or 25), targets to 200 | 70 s |
-| 28 to 30 | 6 tiles | 75 s |
-| 31 to 35 | 4 steps, 5 tiles, no hints (Skip instead), targets to 500 | 85 s |
-| 36 to 40 | 6 tiles with two big ones (25, 50, 75, 100) | 90 s |
-| 41 to 50 | use every tile (5 steps, 6 tiles), targets 101 to 999 | 110 s |
+- Steps: one tile is always spare below 41 (steps = tiles − 2); from 41 every tile is used (steps = tiles − 1).
+- All four operations (+ − × ÷) are on every level, and all four buttons always show. The intended solution uses + and − equally often, × and ÷ less (weight 0.3 rising to 0.6 each, vs 1 for + and −): about + 44%, − 40%, × 9%, ÷ 7% over all levels.
+- Targets grow geometrically from 3–20 at level 1 to 100–999 at level 50.
+- Clock from level 11, sized by the simulation in `scripts/test.mjs` for about 91% of puzzles beaten by a typical player. Hints to level 30, then Skip (costs a heart).
+
+| Level | Change | Tiles | Tile numbers | Steps | Targets | Clock |
+|---|---|---|---|---|---|---|
+| 1 | start | 3 | 1–9, 1–9, 1–9 | 1 | 3–20 | – |
+| 2 | a tile → 10–12 | 3 | 1–9, 1–9, 10–12 | 1 | 3–22 | – |
+| 3 | a tile → 10–12 | 3 | 1–9, 10–12, 10–12 | 1 | 3–23 | – |
+| 4 | a tile → 13–15 | 3 | 1–9, 10–12, 13–15 | 1 | 3–25 | – |
+| 5 | a tile → 16–20 | 3 | 1–9, 10–12, 16–20 | 1 | 3–28 | – |
+| 6 | a tile → 13–15 | 3 | 1–9, 13–15, 16–20 | 1 | 3–30 | – |
+| 7 | a tile → 16–20 | 3 | 1–9, 16–20, 16–20 | 1 | 3–32 | – |
+| 8 | +1 tile | 4 | 1–9, 1–9, 16–20, 16–20 | 2 | 4–35 | – |
+| 9 | a tile → 21–25 | 4 | 1–9, 1–9, 16–20, 21–25 | 2 | 4–38 | – |
+| 10 | a tile → 21–25 | 4 | 1–9, 1–9, 21–25, 21–25 | 2 | 4–41 | – |
+| 11 | a tile → 26–30 | 4 | 1–9, 1–9, 21–25, 26–30 | 2 | 4–44 | 45 s |
+| 12 | a tile → 35–40 | 4 | 1–9, 1–9, 21–25, 35–40 | 2 | 5–48 | 45 s |
+| 13 | a tile → 45–50 | 4 | 1–9, 1–9, 21–25, 45–50 | 2 | 5–52 | 45 s |
+| 14 | a tile → 55–60 | 4 | 1–9, 1–9, 21–25, 55–60 | 2 | 6–56 | 45 s |
+| 15 | a tile → 10–12 | 4 | 1–9, 10–12, 21–25, 55–60 | 2 | 6–61 | 45 s |
+| 16 | a tile → 65–75 | 4 | 1–9, 10–12, 21–25, 65–75 | 2 | 7–66 | 45 s |
+| 17 | a tile → 80–100 | 4 | 1–9, 10–12, 21–25, 80–100 | 2 | 7–72 | 45 s |
+| 18 | a tile → 26–30 | 4 | 1–9, 10–12, 26–30, 80–100 | 2 | 8–78 | 45 s |
+| 19 | a tile → 13–15 | 4 | 1–9, 13–15, 26–30, 80–100 | 2 | 8–84 | 45 s |
+| 20 | +1 tile | 5 | 1–9, 1–9, 13–15, 26–30, 80–100 | 3 | 9–91 | 60 s |
+| 21 | a tile → 16–20 | 5 | 1–9, 1–9, 16–20, 26–30, 80–100 | 3 | 10–99 | 60 s |
+| 22 | a tile → 21–25 | 5 | 1–9, 1–9, 21–25, 26–30, 80–100 | 3 | 11–107 | 60 s |
+| 23 | a tile → 35–40 | 5 | 1–9, 1–9, 21–25, 35–40, 80–100 | 3 | 12–116 | 60 s |
+| 24 | a tile → 45–50 | 5 | 1–9, 1–9, 21–25, 45–50, 80–100 | 3 | 13–125 | 60 s |
+| 25 | a tile → 55–60 | 5 | 1–9, 1–9, 21–25, 55–60, 80–100 | 3 | 14–136 | 60 s |
+| 26 | a tile → 65–75 | 5 | 1–9, 1–9, 21–25, 65–75, 80–100 | 3 | 15–147 | 60 s |
+| 27 | a tile → 80–100 | 5 | 1–9, 1–9, 21–25, 80–100, 80–100 | 3 | 16–159 | 60 s |
+| 28 | a tile → 26–30 | 5 | 1–9, 1–9, 26–30, 80–100, 80–100 | 3 | 17–173 | 60 s |
+| 29 | a tile → 35–40 | 5 | 1–9, 1–9, 35–40, 80–100, 80–100 | 3 | 19–187 | 60 s |
+| 30 | a tile → 10–12 | 5 | 1–9, 10–12, 35–40, 80–100, 80–100 | 3 | 20–202 | 60 s |
+| 31 | a tile → 45–50 | 5 | 1–9, 10–12, 45–50, 80–100, 80–100 | 3 | 22–219 | 65 s |
+| 32 | +1 tile | 6 | 1–9, 1–9, 10–12, 45–50, 80–100, 80–100 | 4 | 24–237 | 80 s |
+| 33 | a tile → 55–60 | 6 | 1–9, 1–9, 10–12, 55–60, 80–100, 80–100 | 4 | 26–257 | 80 s |
+| 34 | a tile → 65–75 | 6 | 1–9, 1–9, 10–12, 65–75, 80–100, 80–100 | 4 | 28–279 | 80 s |
+| 35 | a tile → 80–100 | 6 | 1–9, 1–9, 10–12, 80–100, 80–100, 80–100 | 4 | 30–302 | 80 s |
+| 36 | a tile → 13–15 | 6 | 1–9, 1–9, 13–15, 80–100, 80–100, 80–100 | 4 | 33–327 | 80 s |
+| 37 | a tile → 16–20 | 6 | 1–9, 1–9, 16–20, 80–100, 80–100, 80–100 | 4 | 35–354 | 80 s |
+| 38 | a tile → 21–25 | 6 | 1–9, 1–9, 21–25, 80–100, 80–100, 80–100 | 4 | 38–383 | 80 s |
+| 39 | a tile → 10–12 | 6 | 1–9, 10–12, 21–25, 80–100, 80–100, 80–100 | 4 | 42–415 | 80 s |
+| 40 | a tile → 26–30 | 6 | 1–9, 10–12, 26–30, 80–100, 80–100, 80–100 | 4 | 45–450 | 80 s |
+| 41 | use every tile | 6 | 1–9, 10–12, 26–30, 80–100, 80–100, 80–100 | 5 | 49–487 | 85 s |
+| 42 | a tile → 35–40 | 6 | 1–9, 10–12, 35–40, 80–100, 80–100, 80–100 | 5 | 53–528 | 85 s |
+| 43 | a tile → 45–50 | 6 | 1–9, 10–12, 45–50, 80–100, 80–100, 80–100 | 5 | 57–571 | 85 s |
+| 44 | a tile → 13–15 | 6 | 1–9, 13–15, 45–50, 80–100, 80–100, 80–100 | 5 | 62–619 | 85 s |
+| 45 | a tile → 16–20 | 6 | 1–9, 16–20, 45–50, 80–100, 80–100, 80–100 | 5 | 67–670 | 85 s |
+| 46 | a tile → 55–60 | 6 | 1–9, 16–20, 55–60, 80–100, 80–100, 80–100 | 5 | 73–726 | 85 s |
+| 47 | a tile → 21–25 | 6 | 1–9, 21–25, 55–60, 80–100, 80–100, 80–100 | 5 | 79–786 | 85 s |
+| 48 | a tile → 10–12 | 6 | 10–12, 21–25, 55–60, 80–100, 80–100, 80–100 | 5 | 85–852 | 85 s |
+| 49 | a tile → 26–30 | 6 | 10–12, 26–30, 55–60, 80–100, 80–100, 80–100 | 5 | 92–922 | 85 s |
+| 50 | a tile → 13–15 | 6 | 13–15, 26–30, 55–60, 80–100, 80–100, 80–100 | 5 | 100–999 | 85 s |
 
 Every puzzle is generated: deal tiles, search every chain, and pick a target whose shortest route is exactly the level's number of steps (or, from 41, one that uses every tile). Below level 31 a target needs at least 3 different winning routes. Any valid chain counts; the game checks the tile, not a stored answer.
 
-**Unlocking:** solve 8 puzzles at level N in one run to unlock level N+1. A popup offers **Go to level N+1** (Enter) or **Stay** (Esc); it ignores input for 0.5 s. Levels 11, 17, 31 and 41 explain the clock, share, no hints and "use every tile"; levels 10, 20, 30, 40 and 50 get a bigger celebration.
+**Unlocking:** solve 8 puzzles at level N in one run to unlock level N+1. A popup offers **Go to level N+1** (Enter) or **Stay** (Esc); it ignores input for 0.5 s. Levels 11, 31 and 41 explain the clock, no hints and "use every tile"; levels 8, 20 and 32 announce the new tile; levels 10, 20, 30, 40 and 50 get a bigger celebration.
 
 ## Settings and stats
 

@@ -25,39 +25,36 @@ const fail = (where, why) => { if (bad++ < 40) console.error(`✗ ${where}: ${wh
 const S = Levels.levelSpec;
 
 // ---------- Level ladder ----------
-const opsRank = (o) => ['+', '+-', '+-*', '+-*/'].indexOf(o);
+// Each level adds a tile, grows one tile's numbers by a notch, or (level 41) asks for every tile.
+const notchOf = (s) => s.notches.reduce((t, k) => t + k, 0);
 for (let n = 1; n <= 50; n++) {
   const s = S(n);
-  if (s.tiles < 2 || s.tiles > 6) fail('L' + n, 'tiles outside 2 to 6');
-  if (s.steps < 1 || s.steps > 5 || s.steps > s.tiles - 1) fail('L' + n, 'steps outside 1 to 5 or more than the tiles allow');
-  if (opsRank(s.ops) < 0) fail('L' + n, 'unknown operation set ' + s.ops);
-  if (s.small + s.big !== s.tiles) fail('L' + n, 'small + big tiles is not the tile count');
-  if (n <= 20 && s.big) fail('L' + n, 'big tiles before level 21');
+  if (s.tiles < 3 || s.tiles > 6) fail('L' + n, 'tiles outside 3 to 6');
+  if (s.notches.length !== s.tiles) fail('L' + n, 'one number range per tile');
+  if (s.ops !== '+-*/') fail('L' + n, 'all four operations on every level');
+  if (s.steps !== (s.useAll ? s.tiles - 1 : s.tiles - 2)) fail('L' + n, 'steps must be tiles − 2 (one spare), or tiles − 1 from level 41');
+  if (!(s.mulWeight > 0 && s.mulWeight < 1)) fail('L' + n, '× and ÷ must be rarer than + and −');
   if (n < 11 && s.clockS) fail('L' + n, 'clock before level 11');
   if (n >= 11 && !s.clockS) fail('L' + n, 'no clock from level 11');
   if ((n <= 30) !== s.hint) fail('L' + n, 'hints must be on to level 30 and off from 31');
   if ((n >= 41) !== s.useAll) fail('L' + n, '"use every tile" must be on from level 41 only');
-  if (s.useAll && s.steps !== s.tiles - 1) fail('L' + n, '"use every tile" needs steps = tiles − 1');
   if (s.targetMin > s.targetMax) fail('L' + n, 'empty target range');
-  if (n <= 5 && (s.steps > 1 || s.clockS || s.ops.length > 2)) fail('L' + n, 'levels 1 to 5 must stay easy');
   if (n > 1) {
     const p = S(n - 1);
-    if (s.changes.length !== 1) fail('L' + n, 'each level takes exactly one step');
-    if (opsRank(s.ops) < opsRank(p.ops)) fail('L' + n, 'operations went down');
+    const grew = notchOf(s) - notchOf(p), added = s.tiles - p.tiles, all = s.useAll && !p.useAll;
+    const kinds = (grew === 1 && !added ? 1 : 0) + (added === 1 && !grew ? 1 : 0) + (all && !grew && !added ? 1 : 0);
+    if (kinds !== 1 || grew < 0 || added < 0) fail('L' + n, 'each level must take exactly one step (a tile, a notch, or use-every-tile)');
+    if (s.changes.length !== 1) fail('L' + n, 'each level reports exactly one change');
     if (s.steps < p.steps) fail('L' + n, 'steps went down');
     if (s.targetMax < p.targetMax || s.targetMin < p.targetMin) fail('L' + n, 'target range went down');
     if (s.clockS < p.clockS) fail('L' + n, 'the clock shrank');
-    if (s.odd < p.odd || s.smallMax < p.smallMax) fail('L' + n, 'numbers got friendlier');
     if (!Levels.levelNews(n)) fail('L' + n, 'no news for the level');
   }
 }
-// Fixed points from the plan's ladder.
-const want = [[1, { tiles: 2, steps: 1, ops: '+' }], [3, { tiles: 3 }], [4, { ops: '+-' }], [6, { steps: 2 }], [8, { tiles: 4 }], [9, { ops: '+-*' }],
-  [11, { clockS: 45 }], [15, { steps: 3, tiles: 5, clockS: 60 }], [17, { ops: '+-*/', clockS: 65 }], [21, { big: 1, clockS: 70 }], [28, { tiles: 6, clockS: 75 }],
-  [31, { steps: 4, tiles: 5, hint: false, clockS: 85 }], [36, { tiles: 6, big: 2, clockS: 90 }], [41, { useAll: true, steps: 5, tiles: 6, clockS: 110 }]];
-for (const [n, w] of want) for (const k in w) if (S(n)[k] !== w[k]) fail('L' + n, `${k} is ${S(n)[k]}, the plan says ${w[k]}`);
-if (S(50).targetMin !== 101 || S(50).targetMax !== 999 || S(50).smallMax !== 10) fail('L50', 'level 50 limits do not match the plan (targets 101 to 999, small tiles to 10)');
-if (S(1).targetMin !== 3 || S(2).targetMax !== 10) fail('L1', 'level 1 to 2 targets should be 3 to 10');
+// Fixed points of the agreed ladder.
+for (const [n, t] of [[1, 3], [7, 3], [8, 4], [19, 4], [20, 5], [31, 5], [32, 6], [50, 6]]) if (S(n).tiles !== t) fail('L' + n, `should have ${t} tiles`);
+if (S(1).notches.some((k) => k)) fail('L1', 'level 1 tiles are 1 to 9');
+if (S(50).targetMax !== 999) fail('L50', 'level 50 targets go up to 999');
 
 // ---------- Forging rules ----------
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -82,6 +79,7 @@ if (Engine.solve([2, 3, 4], 9, '+', true).length !== 2) fail('solve', 'use-every
 
 // ---------- Generator: every level, PUZZLES puzzles ----------
 const byLevel = [];
+const opCount = { '+': 0, '-': 0, '*': 0, '/': 0 };
 const t0 = Date.now();
 for (let n = 1; n <= 50; n++) {
   const s = S(n);
@@ -94,8 +92,11 @@ for (let n = 1; n <= 50; n++) {
     const where = `L${n} #${k} (${p.tiles.join(' ')} → ${p.target})`;
     if (p.tiles.length !== s.tiles) { fail(where, 'wrong tile count'); continue; }
     if (p.tiles.some((v) => !Number.isInteger(v) || v < 1)) fail(where, 'a tile is not a whole number from 1');
-    if (p.tiles.filter((v) => v <= 10).length < s.small) fail(where, 'too few small tiles');
-    if (s.big && p.tiles.filter((v) => s.bigSet.includes(v)).length < s.big) fail(where, 'big tiles missing');
+    { // Each tile value fits one of the level's number ranges (matched largest range first).
+      const vals = p.tiles.slice().sort((x, y) => y - x), ks = s.notches.slice().sort((x, y) => y - x);
+      vals.forEach((v, i) => { const [lo, hi, st] = Levels.notchRange(ks[i]); if (v < lo || v > hi || (v - lo) % st) fail(where, `tile ${v} outside ${Levels.rangeText(ks[i])}`); });
+    }
+    for (const st of p.solution) opCount[st.op]++;
     if (p.target < s.targetMin || p.target > s.targetMax) fail(where, `target outside ${s.targetMin} to ${s.targetMax}`);
     if (p.tiles.includes(p.target)) fail(where, 'a tile already equals the target');
     // Solvable in exactly the level's steps, and no fewer.
@@ -111,6 +112,12 @@ for (let n = 1; n <= 50; n++) {
     if (!(p.total > 0 && p.wins > 0 && p.wins <= p.total)) fail(where, 'chain counts are wrong');
   }
   byLevel[n] = list;
+}
+{
+  const tot = Object.values(opCount).reduce((t, x) => t + x, 0) || 1;
+  console.log('Operations in the intended solutions, all levels: ' + Object.entries(opCount).map(([o, c]) => `${Levels.OP_SIGNS[o]} ${(100 * c / tot).toFixed(0)}%`).join(', '));
+  if (Math.abs(opCount['+'] - opCount['-']) / tot > 0.15) fail('ops', '+ and − should be about equally common');
+  if (opCount['*'] >= opCount['+'] || opCount['/'] >= opCount['-'] || !opCount['*'] || !opCount['/']) fail('ops', '× and ÷ should appear, but less often than + and −');
 }
 // Exact counts on one small case: 2 3 4 with + and × in 2 steps.
 {
@@ -129,7 +136,7 @@ function fixed(tiles, target, ops = '+-*/', useAll = false) {
 {
   const g = Engine.create({ level: 12, supply: fixed([2, 3, 4, 9], 20) });
   g.spec = { ...g.spec, ops: '+-*/' };
-  if (!g.timed || g.clock !== 45) fail('engine', 'level 12 puzzles get a 45 s clock');
+  if (!g.timed || g.clock !== Levels.CLOCK[12]) fail('engine', 'level 12 puzzles get the level 12 clock');
   if (g.tapTile(0).type !== 'pick') fail('engine', 'first tap picks a tile');
   if (g.tapTile(0).type !== 'unpick') fail('engine', 'tapping a picked tile again unpicks it');
   g.tapTile(0); g.tapOp('+'); g.tapOp('*');
@@ -150,8 +157,8 @@ function fixed(tiles, target, ops = '+-*/', useAll = false) {
   const ev = r3.events.find((e) => e.type === 'solved');
   if (!ev) fail('engine', 'reaching the target solves the puzzle');
   else {
-    // 10 x 12 = 120, tidy +50% = 180, + 12 x 35 s left = 420 -> 600.
-    if (ev.points !== 180 + 12 * 35) fail('engine', `points ${ev.points}, expected ${180 + 12 * 35}`);
+    // 10 x 12 = 120, tidy +50% = 180, + 12 points per second left (clock − 10 s).
+    { const want = 180 + 12 * (Levels.CLOCK[12] - 10); if (ev.points !== want) fail('engine', `points ${ev.points}, expected ${want}`); }
     if (ev.puzzle.stars !== 1) fail('engine', 'an undo caps the stars at 1');
     if (g.streak !== 1) fail('engine', 'a solve without a hint adds to the streak');
   }
@@ -199,15 +206,16 @@ function fixed(tiles, target, ops = '+-*/', useAll = false) {
   const g = Engine.create({ level: 20, supply: fixed([2, 3, 4, 9, 7], 99) });
   if (g.canHint() || !g.canSkip() === true) { /* level 20 has hints, no skip */ }
   if (!g.canHint() || g.canSkip()) fail('engine', 'level 20: hint yes, skip no');
-  let ev = g.step(64990);
+  const c20 = Levels.CLOCK[20] * 1000;
+  let ev = g.step(c20 - 10);
   if (ev.length) fail('engine', 'no timeout before the clock runs out');
   ev = g.step(20);
   if (!ev.find((e) => e.type === 'timeout') || g.hearts !== 2 || g.phase !== 'reveal') fail('engine', 'the clock running out costs a heart and reveals a solution');
   ev = g.step(Engine.REVEAL_MS);
   if (!ev.find((e) => e.type === 'revealDone')) fail('engine', 'the reveal lasts 3 s');
   g.next();
-  g.step(65000); g.step(Engine.REVEAL_MS); g.next();
-  g.step(65000);
+  g.step(c20); g.step(Engine.REVEAL_MS); g.next();
+  g.step(c20);
   if (g.hearts !== 0) fail('engine', 'three time-outs take three hearts');
   g.step(Engine.REVEAL_MS);
   if (g.next() || !g.over) fail('engine', 'the run ends with the last heart');
@@ -223,7 +231,7 @@ function fixed(tiles, target, ops = '+-*/', useAll = false) {
   const g = Engine.create({ level: 11, supply: fixed([2, 3, 4, 9], 20) });
   g.tapTile(0); g.tapOp('+'); g.tapTile(1);
   g.step(Engine.FORGE_MS);
-  if (g.clock !== 45) fail('engine', 'the clock is paused during the forge animation');
+  if (g.clock !== Levels.CLOCK[11]) fail('engine', 'the clock is paused during the forge animation');
 }
 {
   // Unlock after 8 solves at a level in one run.
@@ -281,7 +289,7 @@ function unlockRate(list, clock, scale, runs = 4000) {
   return ok / runs;
 }
 console.log('\nClock simulation (typical adult; slow player = 1.5x):');
-console.log('Lvl  Steps Tiles Ops   Clock  Median  Typical  Slow   Unlock(typ)  Clock for 91%');
+console.log('Lvl  Steps Tiles Rng   Clock  Median  Typical  Slow   Unlock(typ)  Clock for 91%');
 const rows = [];
 for (let n = 1; n <= 50; n++) {
   const s = S(n), list = byLevel[n];
@@ -295,7 +303,7 @@ for (let n = 1; n <= 50; n++) {
   for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (secs.reduce((t, x) => t + beat(x, mid), 0) / secs.length < 0.91) lo = mid; else hi = mid; }
   const fit = Math.ceil(hi);
   rows.push({ n, typ, slow, med: median(secs), unlock, fit });
-  console.log(`${String(n).padStart(3)}  ${String(s.steps).padStart(5)} ${String(s.tiles).padStart(5)} ${s.ops.padEnd(5)} ${(s.clockS ? s.clockS + ' s' : '–').padStart(5)}  ${median(secs).toFixed(1).padStart(5)} s ${(typ * 100).toFixed(1).padStart(6)}% ${(slow * 100).toFixed(1).padStart(5)}%  ${(unlock * 100).toFixed(1).padStart(5)}%  ${String(fit).padStart(8)} s`);
+  console.log(`${String(n).padStart(3)}  ${String(s.steps).padStart(5)} ${String(s.tiles).padStart(5)} ${String(notchOf(s)).padEnd(5)} ${(s.clockS ? s.clockS + ' s' : '–').padStart(5)}  ${median(secs).toFixed(1).padStart(5)} s ${(typ * 100).toFixed(1).padStart(6)}% ${(slow * 100).toFixed(1).padStart(5)}%  ${(unlock * 100).toFixed(1).padStart(5)}%  ${String(fit).padStart(8)} s`);
   if (s.clockS && typ < 0.88) fail('L' + n, `typical player beats the clock on only ${(typ * 100).toFixed(1)}% (needs 88%)`);
   if (s.clockS && slow < 0.6) fail('L' + n, `slow player beats the clock on only ${(slow * 100).toFixed(1)}% (needs 60%)`);
 }
@@ -303,7 +311,7 @@ const timed = rows.filter((r) => S(r.n).clockS);
 if (timed.length) {
   const avg = (k) => timed.reduce((t, r) => t + r[k], 0) / timed.length;
   console.log(`Timed levels 11 to 50: typical ${(avg('typ') * 100).toFixed(1)}% (aim about 91%), slow ${(avg('slow') * 100).toFixed(1)}% (aim about 70%), typical unlock ${(avg('unlock') * 100).toFixed(1)}% of runs (aim about 93%)`);
-  console.log(`Median typical solve: L1 ${rows[0].med.toFixed(0)} s, L10 ${rows[9].med.toFixed(0)} s, L20 ${rows[19].med.toFixed(0)} s, L31 ${rows[30].med.toFixed(0)} s, L50 ${rows[49].med.toFixed(0)} s (plan: 8, 20, 31, 41, 55)`);
+  console.log(`Median typical solve: L1 ${rows[0].med.toFixed(0)} s, L10 ${rows[9].med.toFixed(0)} s, L20 ${rows[19].med.toFixed(0)} s, L31 ${rows[30].med.toFixed(0)} s, L50 ${rows[49].med.toFixed(0)} s`);
 }
 console.log(`\n${PUZZLES} puzzles per level generated and checked in ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
 

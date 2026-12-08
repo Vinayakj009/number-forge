@@ -51,6 +51,15 @@ The unit of play is a **puzzle**. A **run** is a series of puzzles at the chosen
 
 ## Levels and scoring
 
+> **Revised Dec 8, 2026 after review (replaces the ladder below).** Feedback: 2 tiles at level 1 was far too easy and levels were slow to climb. Decision ("Grow numbers, allow spare tiles"):
+>
+> - 50 levels; each level either adds a tile (3 at level 1, 4 at 8, 5 at 20, 6 at 32) or grows one tile's number range by a notch (1–9, 10–12, 13–15, 16–20, 21–25, 26–30, 35–40, 45–50, 55–60, 65–75, 80–100). Level 41 brings "use every tile".
+> - One tile spare below level 41 (steps = tiles − 2); every tile used from 41 (steps = tiles − 1).
+> - All four operations from level 1, with all four buttons always shown. + and − equally frequent in the intended solution; × and ÷ rarer (about 35/35/15/15 by weight; measured + 44%, − 40%, × 9%, ÷ 7%).
+> - Unchanged: clock from level 11, hints to 30 then Skip, 3 hearts, 8 solves to unlock.
+> - Clocks re-tuned by the simulation: 45 s (11–19), 60 s (20–30), 65 s (31), 80 s (32–40), 85 s (41–50). Typical player 92.4%, slow 73.6% on average over the timed levels.
+> - The full per-level table is in README.md. The original ladder below is kept for the record.
+
 There are 50 levels; **each unlocks after 8 puzzles solved at the level below in one run** (with no more than 2 hearts lost, since the third ends the run).
 
 **Difficulty settings.** Each level mixes these settings, each moving between a level 1 value and a level 50 limit:

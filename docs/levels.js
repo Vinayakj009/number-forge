@@ -1,45 +1,38 @@
-/* Number Forge levels: every level's settings come from one formula, nothing is written by hand.
+/* Number Forge levels: every level's settings come from one formula, nothing is written by hand
+ * except the clock table, which comes from the time simulation in scripts/test.mjs.
  *
- * The plan's ladder is a list of bands. The first level of a band brings the band's big change
- * (more tiles, more steps, a new operation, the clock, big tiles, no hints, "use every tile").
- * Every other level inside a band takes one small secondary step, and a seeded pseudo-random
- * choice decides which one, so neighbouring levels feel different but the mix is the same on
- * every play:
- *   range  the target range creeps up toward the band's limit
- *   odd    targets get less friendly (fewer round numbers, more primes)
- *   ten    small tiles go up to 10 instead of 9 (once, from level 21)
+ * Each level is harder than the one below in exactly one visible way:
+ *   tile    one more tile: 3 tiles at level 1, 4 at level 8, 5 at 20, 6 at 32
+ *   number  one tile's numbers go up a notch: 1–9, then 10–12, 13–15, 16–20, 21–25, 26–30,
+ *           31–40, 41–50, 51–60, 61–75, 76–100 (above 30, only multiples of 5)
+ *   all     level 41 only: "use every tile" (the spare tile joins the chain, so one more step)
+ * The steps needed grow with the tiles: one tile is always spare below level 41 (steps = tiles − 2),
+ * and from 41 every tile is used (steps = tiles − 1). All four operations are possible on every level.
+ * The target range grows with the level. A seeded pseudo-random choice decides which tile grows at
+ * each "number" level, so the mix is a surprise but the same on every play.
  *
- * Works in the browser (window.ForgeLevels), in the puzzle worker (self.ForgeLevels) and in Node
- * (module.exports) for the test script.
+ * Works in the browser (window.ForgeLevels) and in Node (module.exports) for the test script.
  */
 (function (root) {
   'use strict';
 
   const MAX_LEVEL = 50;
-  const SEED = 20261207;
-  const SMALL_BIG = [10, 15, 20, 25];          // the one big tile of levels 21 to 35
-  const LARGE_BIG = [25, 50, 75, 100];         // the two big tiles from level 36
-  const MAX_ODD = 7;
-
-  // Each band: the level it starts at and its settings. tMax creeps toward tMaxEnd inside the band.
-  // tMin creeps toward tMinEnd (when given) the same way. clock: seconds per puzzle (0 = no clock). news: what the band's first level brings, in words.
-  const BANDS = [
-    { from: 1, tiles: 2, steps: 1, ops: '+', big: 0, tMin: 3, tMax: 8, tMaxEnd: 10, clock: 0, news: '' },
-    { from: 3, tiles: 3, steps: 1, ops: '+', big: 0, tMin: 3, tMax: 14, tMaxEnd: 17, clock: 0, news: 'three tiles: one of them is spare' },
-    { from: 4, tiles: 3, steps: 1, ops: '+-', big: 0, tMin: 3, tMax: 17, tMaxEnd: 20, clock: 0, news: 'take away (−) arrives' },
-    { from: 6, tiles: 3, steps: 2, ops: '+-', big: 0, tMin: 5, tMax: 20, tMaxEnd: 20, clock: 0, news: 'two steps: forge, then forge again' },
-    { from: 8, tiles: 4, steps: 2, ops: '+-', big: 0, tMin: 5, tMax: 20, tMaxEnd: 20, clock: 0, news: 'four tiles' },
-    { from: 9, tiles: 4, steps: 2, ops: '+-*', big: 0, tMin: 5, tMax: 25, tMaxEnd: 30, clock: 0, news: 'times (×) arrives' },
-    { from: 11, tiles: 4, steps: 2, ops: '+-*', big: 0, tMin: 10, tMax: 40, tMaxEnd: 60, clock: 45, news: 'a puzzle clock' },
-    { from: 15, tiles: 5, steps: 3, ops: '+-*', big: 0, tMin: 10, tMax: 60, tMaxEnd: 70, clock: 60, news: 'three steps, five tiles' },
-    { from: 17, tiles: 5, steps: 3, ops: '+-*/', big: 0, tMin: 10, tMax: 70, tMaxEnd: 100, clock: 65, news: 'share (÷) arrives' },
-    { from: 21, tiles: 5, steps: 3, ops: '+-*/', big: 1, bigSet: SMALL_BIG, tMin: 20, tMax: 120, tMaxEnd: 200, clock: 70, news: 'a big tile (10, 15, 20 or 25)' },
-    { from: 28, tiles: 6, steps: 3, ops: '+-*/', big: 1, bigSet: SMALL_BIG, tMin: 30, tMinEnd: 50, tMax: 200, tMaxEnd: 200, clock: 75, news: 'six tiles' },
-    { from: 31, tiles: 5, steps: 4, ops: '+-*/', big: 1, bigSet: SMALL_BIG, tMin: 50, tMax: 300, tMaxEnd: 500, clock: 85, hint: false, news: 'four steps, no hints (Skip instead)' },
-    { from: 36, tiles: 6, steps: 4, ops: '+-*/', big: 2, bigSet: LARGE_BIG, tMin: 50, tMinEnd: 100, tMax: 500, tMaxEnd: 500, clock: 90, hint: false, news: 'six tiles with two big ones (25, 50, 75, 100)' },
-    { from: 41, tiles: 6, steps: 5, ops: '+-*/', big: 2, bigSet: LARGE_BIG, tMin: 101, tMax: 600, tMaxEnd: 999, clock: 110, hint: false, useAll: true, news: 'use every tile' },
-  ];
-  const CLOCK_LEVEL = 11, DIVIDE_LEVEL = 17, NO_HINT_LEVEL = 31, USE_ALL_LEVEL = 41;
+  const SEED = 20261208;
+  // Number notches: a tile at notch k holds numbers above NOTCH[k − 1] up to NOTCH[k] (notch 0: 1 to 9).
+  const NOTCH = [9, 12, 15, 20, 25, 30, 40, 50, 60, 75, 100];
+  const TILE_LEVELS = { 8: 4, 20: 5, 32: 6 };   // the level each extra tile arrives at
+  const USE_ALL_LEVEL = 41, CLOCK_LEVEL = 11, NO_HINT_LEVEL = 31;
+  // Where each tile ends up at level 50 (notch index), in the order the tiles arrive. 45 notches in all:
+  // one for each "number" level (49 level steps − 3 extra tiles − the "use every tile" level).
+  const FINAL = [10, 10, 10, 8, 5, 2];
+  // Seconds per puzzle from level 11 (index = level), sized by the clock simulation in scripts/test.mjs
+  // so the typical player beats it on about 91% of puzzles. The clock never goes down.
+  const CLOCK = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    45, 45, 45, 45, 45, 45, 45, 45, 45,            // 11 to 19: 4 tiles, 2 steps
+    60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60,    // 20 to 30: 5 tiles, 3 steps
+    65,                                            // 31: no more hints
+    80, 80, 80, 80, 80, 80, 80, 80, 80,            // 32 to 40: 6 tiles, 4 steps
+    85, 85, 85, 85, 85, 85, 85, 85, 85, 85];       // 41 to 50: every tile, 5 steps
 
   function rng(seed) {
     let a = seed >>> 0;
@@ -52,93 +45,99 @@
     };
   }
 
-  const bandOf = (n) => { let b = BANDS[0]; for (const x of BANDS) if (x.from <= n) b = x; return b; };
-  const grows = (b) => b.tMaxEnd > b.tMax || (b.tMinEnd || b.tMin) > b.tMin;
-  const bandEnd = (b) => { const i = BANDS.indexOf(b); return i + 1 < BANDS.length ? BANDS[i + 1].from - 1 : MAX_LEVEL; };
-
-  // The secondary step each level takes (null on a band's first level), from one seeded pass.
-  const second = [];
+  const isNumberLevel = (n) => !TILE_LEVELS[n] && n !== USE_ALL_LEVEL;
+  // notches[n] = the notch of each tile at level n; change[n] = what level n changes.
+  const notches = [], change = [];
   (function build() {
     const rand = rng(SEED);
-    let odd = 0, ten = false;
-    for (const b of BANDS) {
-      const end = bandEnd(b);
-      let ranged = false;
-      for (let n = b.from + 1; n <= end; n++) {
-        const opts = [];
-        if (grows(b)) opts.push(['range', 0.5]);
-        if (odd < Math.min(MAX_ODD, Math.floor(n / 7))) opts.push(['odd', 0.3]);
-        if (!ten && n >= 21) opts.push(['ten', 0.25]);
-        // A band with room to grow always reaches its top target by its last level.
-        let pick;
-        if (n === end && grows(b) && !ranged) pick = 'range';
-        else if (!opts.length) throw new Error('levels: nothing can step at level ' + n);
-        else {
-          const tot = opts.reduce((t, o) => t + o[1], 0);
-          let r = rand() * tot;
-          pick = opts[opts.length - 1][0];
-          for (const [k, w] of opts) { if ((r -= w) < 0) { pick = k; break; } }
-        }
-        if (pick === 'odd') odd++;
-        if (pick === 'ten') ten = true;
-        if (pick === 'range') ranged = true;
-        second[n] = pick;
+    const cur = [0, 0, 0];
+    notches[1] = cur.slice();
+    let total = 0;
+    for (let n = 2; n <= MAX_LEVEL; n++) if (isNumberLevel(n)) total++;
+    if (total !== FINAL.reduce((t, x) => t + x, 0)) throw new Error('levels: FINAL must add up to ' + total + ' notches');
+    for (let n = 2; n <= MAX_LEVEL; n++) {
+      if (TILE_LEVELS[n]) { cur.push(0); change[n] = { type: 'tile' }; }
+      else if (n === USE_ALL_LEVEL) change[n] = { type: 'all' };
+      else {
+        // The tile furthest behind its own finish line grows; a tile that has already grown is a little
+        // more likely to grow again (so one or two tiles get big while the rest stay small), with a
+        // seeded shuffle on top. Notches for tiles not dealt yet are kept back for later.
+        let left = 0;
+        for (let k = n; k <= MAX_LEVEL; k++) if (isNumberLevel(k)) left++;
+        const later = FINAL.slice(cur.length).reduce((t, x) => t + x, 0);
+        let best = -1, bestScore = -Infinity;
+        cur.forEach((c, i) => {
+          const need = FINAL[i] - c;
+          if (need <= 0) return;
+          const score = need / Math.max(1, left - later) + 0.06 * c + rand() * 0.25;
+          if (score > bestScore) { bestScore = score; best = i; }
+        });
+        if (best < 0) throw new Error('levels: no tile can grow at level ' + n);
+        cur[best]++;
+        change[n] = { type: 'number', tile: best, notch: cur[best] };
       }
+      notches[n] = cur.slice();
     }
+    cur.forEach((c, i) => { if (c !== FINAL[i]) throw new Error('levels: tile ' + (i + 1) + ' ends at notch ' + c + ', not ' + FINAL[i]); });
   })();
+
+  // The numbers a tile at notch k can hold: [lowest, highest, step].
+  function notchRange(k) {
+    if (k === 0) return [1, 9, 1];
+    const lo = NOTCH[k - 1] + 1, hi = NOTCH[k];
+    return hi > 30 ? [Math.ceil(lo / 5) * 5, hi, 5] : [lo, hi, 1];
+  }
+  const rangeText = (k) => { const [lo, hi] = notchRange(k); return lo === hi ? String(lo) : `${lo}–${hi}`; };
 
   function levelSpec(n) {
     n = Math.max(1, Math.min(MAX_LEVEL, Math.round(n) || 1));
-    const b = bandOf(n), end = bandEnd(b);
-    let ranges = 0, rangesDone = 0, odd = 0, ten = false;
-    for (let k = b.from + 1; k <= end; k++) if (second[k] === 'range') { ranges++; if (k <= n) rangesDone++; }
-    for (let k = 2; k <= n; k++) { if (second[k] === 'odd') odd++; if (second[k] === 'ten') ten = true; }
-    const creep = (from, to) => (ranges ? Math.round(from + ((to - from) * rangesDone) / ranges) : from);
-    const tMax = creep(b.tMax, b.tMaxEnd), tMin = creep(b.tMin, b.tMinEnd || b.tMin);
-    const spec = {
+    const tn = notches[n].slice();
+    const tiles = tn.length;
+    const useAll = n >= USE_ALL_LEVEL;
+    // Targets grow with the level, geometrically from 3–20 at level 1 to 100–999 at level 50.
+    const targetMax = Math.round(20 * Math.pow(999 / 20, (n - 1) / (MAX_LEVEL - 1)));
+    const targetMin = Math.max(3, Math.round(targetMax / 10));
+    return {
       level: n,
-      tiles: b.tiles,
-      steps: b.steps,
-      ops: b.ops,
-      small: b.tiles - b.big,
-      smallMax: ten ? 10 : 9,
-      big: b.big,
-      bigSet: b.bigSet || [],
-      targetMin: tMin,
-      targetMax: tMax,
-      odd,
-      useAll: !!b.useAll,
-      hint: b.hint !== false,
-      // At least 3 different winning routes on 2-step to 4-step levels below 31 (one-step puzzles on
-      // two or three tiles can only ever have one route).
-      minChains: b.steps >= 2 && n < NO_HINT_LEVEL ? 3 : 1,
-      clockS: b.clock,
-      changes: n === 1 ? [] : n === b.from ? ['band'] : [second[n]],
+      tiles,
+      notches: tn,                               // one per tile, in the order the tiles arrived
+      steps: useAll ? tiles - 1 : tiles - 2,
+      ops: '+-*/',                               // all four, on every level
+      mulWeight: Math.round((0.3 + (0.3 * (n - 1)) / (MAX_LEVEL - 1)) * 100) / 100, // × and ÷ each, vs 1 for + and −
+      targetMin, targetMax,
+      odd: 0,
+      useAll,
+      hint: n < NO_HINT_LEVEL,
+      // At least 3 different winning routes on 2-step to 4-step levels below 31 (a one-step puzzle on
+      // three tiles has only one route).
+      minChains: !useAll && tiles - 2 >= 2 && n < NO_HINT_LEVEL ? 3 : 1,
+      clockS: CLOCK[n],
+      changes: n === 1 ? [] : [change[n].type],
+      grew: n === 1 ? null : change[n],
     };
-    return spec;
   }
 
   const OP_NAMES = { '+': 'add', '-': 'take away', '*': 'times', '/': 'share' };
   const OP_SIGNS = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  // The tiles of a level in words, smallest first, e.g. "1–9, 1–9, 21–25".
+  const tilesText = (s) => s.notches.slice().sort((a, b) => a - b).map(rangeText).join(', ');
+  const ORD = ['', '', '', 'third', 'fourth', 'fifth', 'sixth'];
   // What is new at level n, in words.
   function levelNews(n) {
     if (n <= 1) return '';
-    const s = levelSpec(n), p = levelSpec(n - 1), b = bandOf(n);
-    const c = s.changes[0];
-    if (c === 'band') {
-      let t = b.news;
-      if (s.clockS && s.clockS !== p.clockS && n !== CLOCK_LEVEL) t += ` (clock ${s.clockS} s)`;
-      if (n === CLOCK_LEVEL) t += ` (${s.clockS} s a puzzle)`;
-      return t;
-    }
-    if (c === 'range') return `bigger targets (${s.targetMin} to ${s.targetMax})`;
-    if (c === 'odd') return 'less friendly targets (fewer round numbers)';
-    if (c === 'ten') return 'small tiles go up to 10';
-    return '';
+    const s = levelSpec(n), c = change[n];
+    let t;
+    if (c.type === 'tile') t = `a ${ORD[s.tiles]} tile (${s.steps} steps, one tile spare)`;
+    else if (c.type === 'all') t = `use every tile (${s.steps} steps)`;
+    else t = `bigger numbers: a tile goes up to ${rangeText(c.notch)}`;
+    if (n === CLOCK_LEVEL) t += `, and a puzzle clock (${s.clockS} s)`;
+    else if (n > CLOCK_LEVEL && s.clockS > levelSpec(n - 1).clockS) t += ` (clock ${s.clockS} s)`;
+    if (n === NO_HINT_LEVEL) t += ', and no more hints (Skip instead)';
+    return t;
   }
 
-  const api = { MAX_LEVEL, BANDS, SMALL_BIG, LARGE_BIG, CLOCK_LEVEL, DIVIDE_LEVEL, NO_HINT_LEVEL, USE_ALL_LEVEL, OP_NAMES, OP_SIGNS,
-    levelSpec, levelNews, bandOf, rng };
+  const api = { MAX_LEVEL, NOTCH, TILE_LEVELS, FINAL, CLOCK, CLOCK_LEVEL, NO_HINT_LEVEL, USE_ALL_LEVEL, OP_NAMES, OP_SIGNS,
+    levelSpec, levelNews, notchRange, rangeText, tilesText, rng };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ForgeLevels = api;
 })(typeof self !== 'undefined' ? self : this);

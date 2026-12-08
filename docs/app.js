@@ -640,12 +640,11 @@
     if (level === Levels.CLOCK_LEVEL) {
       text = `New: a puzzle clock. Each puzzle gets ${s.clockS} s; the time left is bonus points. If it runs out you see one solution and lose a heart.`;
       ex = '<div class="demo-clock"><div></div></div>';
-    } else if (level === Levels.DIVIDE_LEVEL) {
-      text = `New: share (÷). It only works when it shares evenly: the bigger tile goes first, whichever you tap first.`;
-      ex = '<div class="mini-forge"><span class="mini-t">12</span><span class="mini-o">÷</span><span class="mini-t">3</span><span class="mini-eq">→</span><span class="mini-t made">4</span></div>' +
-        '<div class="mini-note">12 ÷ 5 leaves 2, so nothing happens</div>';
+    } else if (Levels.TILE_LEVELS[level]) {
+      text = `New: a ${['', '', '', 'third', 'fourth', 'fifth', 'sixth'][s.tiles]} tile. Puzzles now take ${s.steps} steps, and one tile is still spare.` +
+        (level >= Levels.CLOCK_LEVEL ? ` The clock is now ${s.clockS} s.` : '');
     } else if (level === Levels.NO_HINT_LEVEL) {
-      text = 'New: four steps and no hints. Stuck? Skip shows one way to do it, but costs a heart.';
+      text = 'New: no more hints. Stuck? Skip shows one way to do it, but costs a heart.';
       ex = '<div class="mini-forge"><span class="mini-t">💡</span><span class="mini-eq">→</span><span class="mini-t">⏭</span></div>';
     } else if (level === Levels.USE_ALL_LEVEL) {
       text = 'New: use every tile. The target only counts when all the tiles have been forged into one.';
@@ -776,13 +775,11 @@
   let pickShown = null;
   const opsText = (ops) => ops.split('').map((o) => SIGN[o]).join(' ');
   const ROWS = [
-    ['Tiles', (s) => `${s.tiles}` + (s.big ? ` (${s.big} big)` : '')],
+    ['Tiles', (s) => `${s.tiles}: ${Levels.tilesText(s)}`],
     ['Steps needed', (s) => (s.useAll ? `${s.steps} (every tile)` : `${s.steps}`)],
-    ['Operations', (s) => opsText(s.ops)],
-    ['Small tiles', (s) => `1 to ${s.smallMax}`],
-    ['Big tiles', (s) => (s.big ? s.bigSet.join(', ') : 'none')],
+    ['Operations', (s) => `${opsText(s.ops)} (+ − most often)`],
     ['Targets', (s) => `${s.targetMin} to ${s.targetMax}`],
-    ['Use every tile', (s) => (s.useAll ? 'yes' : 'no: spares are fine')],
+    ['Use every tile', (s) => (s.useAll ? 'yes' : 'no: one tile is spare')],
     ['Hint', (s) => (s.hint ? '1 per puzzle' : 'none (Skip, −1 ❤️)')],
     ['Puzzle clock', (s) => (s.clockS ? `${s.clockS} s` : 'none')],
   ];

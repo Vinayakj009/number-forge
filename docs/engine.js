@@ -147,51 +147,100 @@
     return w;
   }
   function deal(spec, rand) {
-    const tiles = [];
-    const count = {};
-    while (tiles.length < spec.small) {
-      const v = 1 + Math.floor(rand() * spec.smallMax);
-      if ((count[v] || 0) >= 2) continue;           // never three of the same small tile
-      if (v === 1 && count[1]) continue;            // at most one 1
-      count[v] = (count[v] || 0) + 1;
-      tiles.push(v);
+    // One tile per entry of spec.notches, each drawn from its notch's number range.
+    for (let tries = 0; tries < 200; tries++) {
+      const tiles = [];
+      const count = {};
+      let ok = true;
+      for (const k of spec.notches) {
+        const [lo, hi, step] = Levels.notchRange(k);
+        let v, guard = 0;
+        do {
+          v = lo + step * Math.floor(rand() * ((hi - lo) / step + 1));
+          guard++;
+        } while (guard < 30 && ((count[v] || 0) >= 2 || (v === 1 && count[1])));  // never three of a kind, at most one 1
+        if ((count[v] || 0) >= 2 || (v === 1 && count[1])) { ok = false; break; }
+        count[v] = (count[v] || 0) + 1;
+        tiles.push(v);
+      }
+      if (!ok) continue;
+      // Shuffle so big tiles are not always in the same place.
+      for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [tiles[i], tiles[j]] = [tiles[j], tiles[i]]; }
+      return tiles;
     }
-    const bigs = spec.bigSet.slice();
-    for (let k = 0; k < spec.big; k++) tiles.push(bigs.splice(Math.floor(rand() * bigs.length), 1)[0]);
-    // Shuffle so big tiles are not always on the right.
-    for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [tiles[i], tiles[j]] = [tiles[j], tiles[i]]; }
-    return tiles;
+    throw new Error('deal: could not deal tiles for level ' + spec.level);
+  }
+
+  // Operation weights for the intended solution: + and − equally often, × and ÷ rarer (spec.mulWeight
+  // each, relative to 1 for + and −).
+  function opWeights(spec) { const m = spec.mulWeight == null ? 0.4 : spec.mulWeight; return { '+': 1, '-': 1, '*': m, '/': m }; }
+  function pickOp(w, ops, rand) {
+    const list = ops.split('');
+    const tot = list.reduce((t, o) => t + w[o], 0);
+    let r = rand() * tot;
+    for (const o of list) { if ((r -= w[o]) < 0) return o; }
+    return list[list.length - 1];
+  }
+  // A random chain of `steps` forges from the tiles, each step's operation drawn with the weights and
+  // each step building on the one before (the new tile is always one of the next pair). With useAll
+  // the chain forges every tile into one. Returns the steps, or null if this draw found no legal chain.
+  // `key` (optional): this operation is used at step `keyAt`, so every puzzle features a chosen operation.
+  function randomChain(tiles, spec, rand, key, keyAt) {
+    const w = opWeights(spec);
+    const steps = spec.useAll ? tiles.length - 1 : spec.steps;
+    let pool = tiles.slice();
+    const out = [];
+    let last = -1;   // index in pool of the tile made by the previous step
+    for (let k = 0; k < steps; k++) {
+      let done = false;
+      for (let tries = 0; tries < 16 && !done; tries++) {
+        const op = key && k === keyAt ? key : pickOp(w, spec.ops, rand);
+        // With useAll, any two tiles may be forged (a final step joins the separate branches); otherwise
+        // each step uses the tile the step before made, so every step counts toward the target.
+        const i = last >= 0 && !(spec.useAll && rand() < 0.35) ? last : Math.floor(rand() * pool.length);
+        let j = Math.floor(rand() * (pool.length - 1));
+        if (j >= i) j++;
+        const f = forge(pool[i], pool[j], op);
+        if (!f.ok) continue;
+        out.push({ a: f.a, b: f.b, op, r: f.r });
+        const rest = pool.filter((_, x) => x !== i && x !== j);
+        rest.push(f.r);
+        pool = rest;
+        last = pool.length - 1;
+        done = true;
+      }
+      if (!done) return null;
+    }
+    return out;
   }
 
   // A puzzle for a level spec: { tiles, target, steps, total, wins, chains, solution, … }.
-  // Its target needs exactly spec.steps moves (no shorter route), or with useAll a chain that uses
-  // every tile, and it has at least spec.minChains different winning positions one move before.
+  // The intended solution is a random chain whose operations follow the level's weights (+ and −
+  // equally often, × and ÷ rarer). Its target needs exactly spec.steps moves with any of the four
+  // operations (no shorter route), or with useAll a chain that uses every tile, and it has at least
+  // spec.minChains different winning positions one move before.
   function generate(spec, rand) {
     rand = rand || Math.random;
+    const depth = spec.useAll ? spec.tiles - 1 : spec.steps;
+    // Each puzzle features one operation, drawn with the weights before anything else, so + and −
+    // lead equally often and × and ÷ less often, whatever the target range happens to favour.
+    const key = pickOp(opWeights(spec), spec.ops, rand);
     for (let attempt = 0; attempt < 400; attempt++) {
       const tiles = deal(spec, rand);
-      const depth = spec.useAll ? spec.tiles - 1 : spec.steps;
       const a = analyse(tiles, spec.ops, depth, spec.useAll);
-      const cands = [];
-      let tw = 0;
-      for (const [t, w] of a.wins) {
-        if (t < spec.targetMin || t > spec.targetMax) continue;
-        if (tiles.includes(t)) continue;
-        if (!spec.useAll && a.first.get(t) !== spec.steps) continue;
-        if ((a.chains.get(t) || 0) < spec.minChains) continue;
-        const weight = targetWeight(t, spec.odd);
-        cands.push([t, w, weight]);
-        tw += weight;
+      for (let c = 0; c < 40; c++) {
+        const chain = randomChain(tiles, spec, rand, attempt < 300 ? key : null, Math.floor(rand() * depth));
+        if (!chain) continue;
+        const target = chain[chain.length - 1].r;
+        if (target < spec.targetMin || target > spec.targetMax || tiles.includes(target)) continue;
+        if (!spec.useAll && a.first.get(target) !== spec.steps) continue;
+        if ((a.chains.get(target) || 0) < spec.minChains) continue;
+        if (rand() > targetWeight(target, spec.odd) / (1 + spec.odd / 2)) continue;
+        return {
+          level: spec.level, tiles, target, ops: spec.ops, useAll: spec.useAll,
+          steps: chain.length, total: a.total, wins: a.wins.get(target), chains: a.chains.get(target) || 0, solution: chain,
+        };
       }
-      if (!cands.length) continue;
-      let r = rand() * tw, pick = cands[cands.length - 1];
-      for (const c of cands) { if ((r -= c[2]) < 0) { pick = c; break; } }
-      const target = pick[0];
-      const solution = solve(tiles, target, spec.ops, spec.useAll, spec.useAll ? spec.tiles - 1 : spec.steps);
-      return {
-        level: spec.level, tiles, target, ops: spec.ops, useAll: spec.useAll,
-        steps: solution.length, total: a.total, wins: pick[1], chains: a.chains.get(target) || 0, solution,
-      };
     }
     throw new Error('generate: no puzzle found for level ' + spec.level);
   }
@@ -203,8 +252,8 @@
   const TIDY = 0.5;              // +50% for a solve in the fewest possible steps
   const HEARTS = 3;
   const SOLVES_TO_UNLOCK = 8;
-  const PRACTICE = { tiles: [2, 3, 4], target: 20, ops: '+*' };
-  const PRACTICE_SPEC = { level: 0, tiles: 3, steps: 2, ops: '+*', small: 3, smallMax: 9, big: 0, bigSet: [], targetMin: 20, targetMax: 20,
+  const PRACTICE = { tiles: [2, 3, 4], target: 20, ops: '+-*/' };
+  const PRACTICE_SPEC = { level: 0, tiles: 3, steps: 2, ops: '+-*/', notches: [0, 0, 0], targetMin: 20, targetMax: 20,
     odd: 0, useAll: false, hint: true, minChains: 1, clockS: 0, changes: [] };
 
   const starsFor = (p) => (!p.hint && !p.undo ? (p.tidy ? 3 : 2) : 1);
@@ -461,7 +510,7 @@
     return g;
   }
 
-  const api = { create, forge, stepText, movesOf, solve, analyse, generate, deal, isPrime, targetWeight, starsFor, SIGN, MAX_VALUE,
+  const api = { create, forge, stepText, movesOf, solve, analyse, generate, randomChain, opWeights, deal, isPrime, targetWeight, starsFor, SIGN, MAX_VALUE,
     FORGE_MS, REVEAL_MS, POINTS_PER_LEVEL, TIDY, HEARTS, SOLVES_TO_UNLOCK, PRACTICE, PRACTICE_SPEC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ForgeEngine = api;

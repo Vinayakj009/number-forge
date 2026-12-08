@@ -1,7 +1,7 @@
 // Service worker: caches every file of the app on first visit so it works with no internet.
 // Scoped to this folder (/number-forge/) and only ever touches caches named "number-forge-...".
 // BUILD-START (written by scripts/build.mjs)
-const VERSION = 'fe77d6d511';
+const VERSION = 'dfc9ab7c2e';
 const ASSETS = [
  "./",
  "app.js",
