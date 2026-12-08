@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Number Forge</title>
+<meta name="description" content="Forge the target from the tiles. Think a few steps ahead. A number puzzle game that works offline.">
+<meta name="theme-color" content="#2E3A59">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Number Forge">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Home -->
+<section id="home" class="screen active">
+  <a class="all-games" href="https://vinayakj009.github.io/">← All games</a>
+  <button id="gearBtn" class="icon-btn gear-btn" aria-label="Settings">⚙️</button>
+  <header class="home-head">
+    <div class="logo" aria-hidden="true">
+      <span class="lt">8</span><span class="lop">×</span><span class="lt">25</span>
+      <span class="lres">🎯 200</span>
+    </div>
+    <h1>Number Forge</h1>
+    <p class="tagline">Forge the target from the tiles.</p>
+  </header>
+  <div class="level-card">
+    <div class="level-label">Level</div>
+    <div class="level-line"><span id="homeLevel" class="level-num">1</span><span class="level-of">of 50</span></div>
+    <div id="homeLevelNote" class="level-note"></div>
+  </div>
+  <button id="startBtn" class="big-btn">Play ▶</button>
+  <button id="homeStats" class="home-stats" aria-label="Open stats">
+    <div>Best score <b id="statBest">0</b> · Highest level <b id="statHigh">1</b></div>
+    <div>Best streak <b id="statStreak">0</b> · Stars <b id="statStars">0</b> ★</div>
+    <div id="statToday">Today: 0 min played</div>
+  </button>
+</section>
+
+<!-- Play -->
+<section id="play" class="screen">
+  <div class="topbar">
+    <button id="homeBtn" class="icon-btn" aria-label="Stop playing">🏠</button>
+    <div class="timer" id="timer">
+      <div class="timer-track"><div id="timerBar" class="timer-bar"></div></div>
+      <div id="timerText" class="timer-text">0</div>
+    </div>
+    <div id="noClock" class="no-clock">No clock: take your time</div>
+    <div id="levelBadge" class="level-badge">L1</div>
+  </div>
+  <div class="statusbar">
+    <div class="score">⭐ <span id="scoreText">0</span></div>
+    <div id="hearts" class="hearts" aria-label="Hearts">❤️❤️❤️</div>
+    <div id="streak" class="streak">🔥 <span id="streakNum">0</span><span class="row-word"> in a row</span></div>
+    <div id="puzzleNote" class="next-note">0/8</div>
+    <button id="upBtn" class="up-btn" hidden>↑ Level 2</button>
+  </div>
+  <div id="field" class="field">
+    <div id="practiceNote" class="practice-note" hidden></div>
+    <div class="target-row">
+      <div id="target" class="target" aria-live="polite">🎯 <span id="targetNum">0</span></div>
+      <div id="useAll" class="use-all" hidden>Use every tile</div>
+    </div>
+    <div id="tiles" class="tiles" role="group" aria-label="Number tiles"></div>
+    <div id="opRow" class="ops" role="group" aria-label="Operations"></div>
+    <ol id="work" class="work" aria-label="Your steps"></ol>
+    <div class="actions">
+      <button id="undoBtn" class="act-btn" aria-label="Undo">↶ Undo</button>
+      <button id="resetBtn2" class="act-btn" aria-label="Reset">⟲ Reset</button>
+      <button id="hintBtn" class="act-btn hint-btn">💡 Hint</button>
+    </div>
+    <div id="solvedCard" class="solved-card" hidden>
+      <div id="solvedStars" class="clear-stars">★★★</div>
+      <div id="solvedTitle" class="solved-title">Forged!</div>
+      <div id="solvedPoints" class="clear-points"></div>
+      <div id="solvedChain" class="solved-chain"></div>
+      <div id="solvedShort" class="solved-short"></div>
+      <div class="key-hint">Tap or press Enter to go on</div>
+    </div>
+    <div id="opWheel" class="op-wheel" hidden></div>
+    <div id="message" class="message"></div>
+    <div id="float" class="float"></div>
+    <div id="burst" class="burst"></div>
+  </div>
+</section>
+
+<!-- Run summary -->
+<section id="summary" class="screen">
+  <div class="summary-card">
+    <div id="sumEmoji" class="overlay-emoji">💔</div>
+    <h2 id="sumTitle">Out of hearts</h2>
+    <div class="sum-score"><span id="sumScore">0</span><small>points</small></div>
+    <div id="sumBadges" class="sum-badges"></div>
+    <dl class="sum-grid">
+      <div><dt>Puzzles solved</dt><dd id="sumSolved">0</dd></div>
+      <div><dt>Level reached</dt><dd id="sumLevel">1</dd></div>
+      <div><dt>Average solve</dt><dd id="sumAvg">–</dd></div>
+      <div><dt>Hints · time-outs</dt><dd id="sumMiss">0 · 0</dd></div>
+      <div><dt>Best streak</dt><dd id="sumStreak">0</dd></div>
+      <div><dt>Stars</dt><dd id="sumStars">0</dd></div>
+    </dl>
+    <button id="againBtn" class="big-btn">Play again ▶</button>
+    <button id="sumHome" class="ghost-btn">Home</button>
+  </div>
+</section>
+
+<!-- Settings -->
+<section id="settings" class="screen">
+  <div class="settings-head">
+    <button id="settingsBack" class="icon-btn" aria-label="Back">←</button>
+    <h2>Settings</h2>
+  </div>
+  <div class="settings-body">
+    <button id="openStats" class="wide-btn">📊 Stats</button>
+
+    <h3>Start level</h3>
+    <div id="levelGrid" class="level-grid"></div>
+    <p id="levelPickInfo" class="hint"></p>
+    <div id="levelDetail" class="level-detail"></div>
+    <p class="hint">Solve 8 puzzles at a level in one run to unlock the next. Levels 1 to 10 have no clock.</p>
+
+    <h3>Options</h3>
+    <label class="toggle"><input type="checkbox" id="optSound"> Sounds</label>
+    <label class="toggle"><input type="checkbox" id="optMotion"> Reduce motion: instant forges</label>
+    <label class="toggle"><input type="checkbox" id="optWork"> Show the work list (your steps)</label>
+
+    <h3>Install the app</h3>
+    <button id="installBtn" class="wide-btn">📲 Install app</button>
+    <p id="installHint" class="hint"></p>
+
+    <h3>Reset</h3>
+    <button id="resetBtn" class="danger-btn">Reset stats</button>
+    <p class="hint">Clears scores, history, streaks, stars, practice time and unlocked levels.</p>
+
+    <h3>About</h3>
+    <p class="hint">Number Forge trains flexible arithmetic and planning: seeing a few steps ahead, working backwards from a target, and holding partial results in mind. Keys on a laptop: 1 to 6 pick tiles, + − * / pick the operation, Backspace undoes, Esc resets, H for a hint.</p>
+    <p class="hint" id="offlineState">Checking offline status…</p>
+    <p><button id="rerunSetup" class="link-btn">Run setup again</button></p>
+  </div>
+</section>
+
+<!-- Stats -->
+<section id="stats" class="screen">
+  <div class="settings-head">
+    <button id="statsBack" class="icon-btn" aria-label="Back">←</button>
+    <h2>Stats</h2>
+  </div>
+  <div class="settings-body">
+    <div class="stat-tiles">
+      <div><b id="stBest">0</b><span>Best score</span></div>
+      <div><b id="stHigh">1</b><span>Highest level</span></div>
+      <div><b id="stStreak">0</b><span>Best streak</span></div>
+      <div><b id="stSolved">0</b><span>Puzzles solved</span></div>
+    </div>
+    <div class="stat-tiles">
+      <div><b id="stStars">0</b><span>Stars</span></div>
+      <div><b id="stTidy">–</b><span>Tidy rate</span></div>
+      <div><b id="stHint">–</b><span>Hint rate</span></div>
+      <div><b id="stTimeouts">0</b><span>Time-outs</span></div>
+    </div>
+    <p class="hint"><b>Tidy rate</b>: of your solves, how many used the fewest possible steps. <b>Hint rate</b>: of your puzzles, how many used a hint.</p>
+
+    <h3>Average solve time by steps needed</h3>
+    <table class="run-table">
+      <thead><tr><th>Steps</th><th>Solved</th><th>Average</th><th>Best</th></tr></thead>
+      <tbody id="stepRows"></tbody>
+    </table>
+
+    <h3>Operations in your solutions</h3>
+    <div id="opBars" class="op-bars"></div>
+
+    <h3>Last 30 days</h3>
+    <div id="historyChart" class="history-chart"></div>
+    <p id="historyDetail" class="hint history-detail"></p>
+    <p id="historyTotals" class="hint"></p>
+
+    <h3>Recent puzzles</h3>
+    <table class="run-table">
+      <thead><tr><th>When</th><th>Level</th><th>Target</th><th>Steps</th><th>Time</th><th>★</th></tr></thead>
+      <tbody id="puzzleRows"></tbody>
+    </table>
+    <p id="noRuns" class="hint">No puzzles yet. Press Play on the home screen.</p>
+  </div>
+</section>
+
+<!-- First-run setup -->
+<section id="setup" class="screen">
+  <div class="setup-card">
+    <p class="setup-step">How to play</p>
+    <h2>Reach the target</h2>
+    <div class="mini-forge" aria-hidden="true">
+      <span class="mini-t">8</span><span class="mini-o">×</span><span class="mini-t">25</span><span class="mini-eq">→</span><span class="mini-t made">200</span>
+    </div>
+    <ol class="how">
+      <li>Pick a tile, an operation, then another tile. They forge into one new tile.</li>
+      <li>Keep forging, old tiles or new ones, until a tile equals the 🎯 target.</li>
+      <li>↶ Undo and Reset are free: try ideas. Solve 8 to unlock the next level 🔥</li>
+    </ol>
+    <button id="setupPractice" class="big-btn">Try one ▶</button>
+    <button id="setupSkip" class="link-btn">Skip</button>
+  </div>
+</section>
+
+<!-- Level-up popup -->
+<div id="levelOverlay" class="overlay">
+  <div class="overlay-card">
+    <div id="lvlEmoji" class="overlay-emoji">🎉</div>
+    <h2 id="lvlTitle">Level 2 unlocked!</h2>
+    <p id="lvlText"></p>
+    <div id="lvlExample" class="lvl-example" hidden></div>
+    <div class="ask-btns">
+      <button id="lvlGo" class="big-btn">Go to level 2</button>
+      <button id="lvlStay" class="ghost-btn">Stay on level 1</button>
+    </div>
+    <p class="key-hint">Enter: go · Esc: stay</p>
+  </div>
+</div>
+
+<!-- Yes / No popup (stop playing?, paused) -->
+<div id="askOverlay" class="overlay ask-overlay">
+  <div class="overlay-card">
+    <div id="askEmoji" class="overlay-emoji">⏸️</div>
+    <h2 id="askTitle">Paused</h2>
+    <p id="askText"></p>
+    <div class="ask-btns">
+      <button id="askYes" class="big-btn">Continue ▶</button>
+      <button id="askNo" class="ghost-btn" hidden>Stop</button>
+    </div>
+  </div>
+</div>
+
+<script src="levels.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
